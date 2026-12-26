@@ -76,6 +76,7 @@ model Season {
   seasonResult  SeasonResult?
   friendLeagues FriendLeagueSeason[]
   snapshot      SeasonSnapshot?
+  matches       Match[]
 
   @@unique([leagueId, year])
 }
@@ -93,6 +94,10 @@ model Team {
   predictionAwards       PredictionAward[]
   seasonResultEntries    SeasonResultTableEntry[]
   seasonResultAwards     SeasonResultAward[]
+  coach                  Coach?
+  rarePicks              RarePick[]
+  homeMatches            Match[]                  @relation("MatchHomeTeam")
+  awayMatches            Match[]                  @relation("MatchAwayTeam")
 
   @@unique([name])
 }
@@ -133,6 +138,8 @@ model Player {
   predictionAwards   PredictionAward[]
   seasonResultAwards SeasonResultAward[]
   topScorerSnapshots SeasonSnapshot[]    @relation("SnapshotTopScorer")
+  matchRatings       MatchRating[]
+  rarePicks          RarePick[]
 
   @@index([name])
   @@index([normalizedName])
@@ -168,6 +175,8 @@ model User {
   claimedPrediction       Prediction?          @relation("ClaimedPrediction")
   friendLeaguesCreated    FriendLeague[]       @relation("FriendLeagueCreator")
   friendLeagueMemberships FriendLeagueMember[]
+  matchRatings            MatchRating[]
+  rarePicks               RarePick[]
 }
 
 // ---------------------------------------------------------------------------
@@ -385,4 +394,156 @@ model RateLimitHit {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Match ratings (fans rate players and managers after a match)
+// ---------------------------------------------------------------------------
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  FINISHED
+  OTHER // postponed, cancelled, suspended, awarded...
+}
+
+// STARTER / SUBSTITUTE are tagged by the rater — football-data.org's free
+// tier has no lineup data, so the role is crowd-sourced per rating. When a
+// paid lineup provider is added, it can fill the same field server-side.
+enum RatingRole {
+  STARTER
+  SUBSTITUTE
+  MANAGER
+}
+
+// A team's current manager, synced from football-data.org's /teams
+// endpoint. One row per team, overwritten when the coach changes.
+model Coach {
+  id     String @id @default(cuid())
+  name   String
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId String @unique
+
+  updatedAt DateTime @updatedAt
+
+  matchRatings MatchRating[]
+}
+
+model Match {
+  id         String @id @default(cuid())
+  season     Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  seasonId   String
+  // football-data.org's match id — the upsert key for the daily sync.
+  externalId Int    @unique
+
+  matchday  Int?
+  kickoffAt DateTime
+  status    MatchStatus @default(SCHEDULED)
+
+  homeTeam   Team   @relation("MatchHomeTeam", fields: [homeTeamId], references: [id], onDelete: Cascade)
+  homeTeamId String
+  awayTeam   Team   @relation("MatchAwayTeam", fields: [awayTeamId], references: [id], onDelete: Cascade)
+  awayTeamId String
+
+  homeScore Int?
+  awayScore Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ratings MatchRating[]
+
+  @@index([seasonId, kickoffAt])
+}
+
+// One row per rater per player-or-coach per match. Exactly one of playerId /
+// coachId is set (enforced in the server action's Zod schema). The two
+// uniques let a user re-submit a match and replace their earlier ratings
+// without ever double-counting.
+model MatchRating {
+  id      String @id @default(cuid())
+  match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  matchId String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  String
+
+  player   Player? @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  playerId String?
+  coach    Coach?  @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  coachId  String?
+
+  role  RatingRole
+  score Int // 1-10
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([matchId, userId, playerId])
+  @@unique([matchId, userId, coachId])
+  @@index([matchId])
+}
+
+// ---------------------------------------------------------------------------
+// Rarest Pick (daily rarity trivia: the fewer others pick your answer, the
+// more you score)
+// ---------------------------------------------------------------------------
+
+enum RareKind {
+  PLAYER
+  TEAM
+  TRIVIA
+}
+
+enum RarityTier {
+  LEGENDARY // you were the only one
+  DEEP_CUT
+  RARE
+  COMMON
+  CROWD // the most popular kind of answer
+}
+
+// Seven per UTC day, generated lazily from templates over our own
+// player/team data (lib/rare/generator.ts). `filter` is the machine-readable
+// rule (lib/rare/filters.ts) that decides which answers are valid.
+model RarePrompt {
+  id     String   @id @default(cuid())
+  date   String // UTC day, "YYYY-MM-DD"
+  slot   Int // 1-7
+  text   String
+  kind   RareKind
+  filter Json
+
+  // Set once rarity has been computed for the day's picks.
+  scoredAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  picks RarePick[]
+
+  @@unique([date, slot])
+  @@index([date])
+}
+
+// One answer per user per prompt, immutable once made (so nobody can fish
+// for a rarer answer after seeing the crowd).
+model RarePick {
+  id       String     @id @default(cuid())
+  prompt   RarePrompt @relation(fields: [promptId], references: [id], onDelete: Cascade)
+  promptId String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+
+  player    Player? @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  playerId  String?
+  team      Team?   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamId    String?
+  /// Answer id for TRIVIA prompts (lib/rare/trivia.ts).
+  answerKey String?
+
+  tier   RarityTier?
+  points Int?
+
+  createdAt DateTime @default(now())
+
+  @@unique([promptId, userId])
+  @@index([promptId])
 }

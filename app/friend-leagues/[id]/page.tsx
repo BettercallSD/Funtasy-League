@@ -9,6 +9,8 @@ import { computeRanks } from "@/lib/rank-predictions";
 import { getMedalEmoji } from "@/lib/medals";
 import { getDisplayName } from "@/lib/display-name";
 import { removeMember } from "@/lib/actions/friend-league-actions";
+import { CopyButton } from "@/components/copy-button";
+import { ArrowLeftIcon, TrophyIcon } from "@/components/icons";
 
 export default async function FriendLeagueDetailPage({
   params,
@@ -27,8 +29,6 @@ export default async function FriendLeagueDetailPage({
   });
   if (!friendLeague) notFound();
 
-  // Private league — only members (not just anyone with the internal id)
-  // can see it. Sharing happens through the invite code, not this URL.
   const isMember = friendLeague.members.some((member) => member.userId === session.user.id);
   if (!isMember) notFound();
 
@@ -48,92 +48,144 @@ export default async function FriendLeagueDetailPage({
     })),
   );
 
-  const scopeLabel = friendLeague.seasons
-    .map(
-      (friendLeagueSeason) =>
-        `${friendLeagueSeason.season.league.name} ${formatSeasonYear(friendLeagueSeason.season.year)}`,
-    )
-    .join(", ");
-
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-12">
-      <h1 className="font-display text-2xl font-bold">{friendLeague.name}</h1>
-      <p className="text-bk-text-secondary mt-1 text-sm">Scoped to: {scopeLabel}</p>
+    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:py-10">
+      <Link
+        href="/friend-leagues"
+        className="text-bk-text-secondary hover:text-bk-text mb-4 inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
+      >
+        <ArrowLeftIcon className="h-3.5 w-3.5" />
+        All Friend Leagues
+      </Link>
+
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="border-bk-text border-l-4 pl-4">
+          <p className="font-display text-bk-text-secondary text-xs font-bold tracking-widest uppercase">
+            Friend League · {friendLeague.members.length} members
+          </p>
+          <h1 className="font-display mt-0.5 text-3xl font-bold uppercase sm:text-4xl">
+            {friendLeague.name}
+          </h1>
+        </div>
+        <Link
+          href={`/friend-leagues/${friendLeague.id}/recap`}
+          className="font-display border-bk-champion/40 bg-bk-champion/12 text-bk-champion hover:bg-bk-champion/20 inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold tracking-wider uppercase transition-colors"
+        >
+          <TrophyIcon className="h-3.5 w-3.5" />
+          My recap
+        </Link>
+      </div>
+
+      {/* Season scope pills */}
+      <div className="mt-4 flex flex-wrap gap-1.5">
+        {friendLeague.seasons.map(({ season }) => (
+          <span
+            key={season.id}
+            className="bg-bk-surface-raised border-bk-border text-bk-text-secondary rounded-lg border px-2.5 py-1 text-xs font-medium"
+          >
+            {season.league.name} · {formatSeasonYear(season.year)}
+          </span>
+        ))}
+      </div>
 
       {isCreator && (
-        <div className="border-bk-border bg-bk-surface mt-6 rounded-lg border p-4">
-          <p className="text-bk-text-secondary text-xs font-semibold tracking-wide uppercase">
-            Invite link
-          </p>
-          <p className="font-display mt-1 text-sm break-all">{inviteUrl}</p>
+        <div className="bk-panel mt-5 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-bk-text-muted text-[11px] font-bold tracking-widest uppercase">
+              Invite link · Code:{" "}
+              <span className="text-bk-text font-mono tracking-normal">
+                {friendLeague.inviteCode}
+              </span>
+            </p>
+            <p className="text-bk-text-secondary mt-1 truncate font-mono text-xs">{inviteUrl}</p>
+          </div>
+          <CopyButton text={inviteUrl} label="Copy link" />
         </div>
       )}
 
-      <section className="mt-8">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold">Leaderboard</h2>
-          <Link
-            href={`/friend-leagues/${friendLeague.id}/recap`}
-            className="font-display text-bk-text-secondary hover:text-bk-text text-sm font-semibold"
-          >
-            🏆 My recap
-          </Link>
-        </div>
-        <div className="border-bk-border mt-3 overflow-hidden rounded-lg border">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[360px] border-collapse text-sm">
-              <thead>
-                <tr className="bg-bk-surface text-bk-text-secondary text-left text-xs tracking-wide uppercase">
-                  <th className="px-4 py-3">Rank</th>
-                  <th className="px-4 py-3">Member</th>
-                  <th className="px-4 py-3 text-right">Score</th>
-                </tr>
-              </thead>
-              <tbody className="divide-bk-border divide-y">
-                {ranked.map((entry) => (
-                  <tr key={entry.userId} className="bg-bk-surface">
-                    <td className="font-display px-4 py-3 tabular-nums">
-                      {getMedalEmoji(entry.rank) ?? entry.rank}
-                    </td>
-                    <td className="px-4 py-3">{entry.userName}</td>
-                    <td className="font-display px-4 py-3 text-right font-semibold tabular-nums">
-                      {entry.totalScore}
-                    </td>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
+        <section>
+          <h2 className="font-display mb-3 text-lg font-bold tracking-wide uppercase">Standings</h2>
+          <div className="bk-panel overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[360px] border-collapse text-sm">
+                <thead>
+                  <tr className="bg-bk-surface-raised border-bk-border text-bk-text-muted border-b text-left text-[11px] font-semibold tracking-wider uppercase">
+                    <th className="w-14 px-4 py-2.5">Rank</th>
+                    <th className="px-4 py-2.5">Member</th>
+                    <th className="px-4 py-2.5 text-right">Score</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-bk-border divide-y">
+                  {ranked.map((entry) => {
+                    const isMe = entry.userId === session.user.id;
+                    return (
+                      <tr
+                        key={entry.userId}
+                        className={
+                          isMe
+                            ? "bg-bk-serie-a/10"
+                            : "bg-bk-surface hover:bg-bk-surface-raised transition-colors"
+                        }
+                      >
+                        <td className="font-display px-4 py-3 text-base font-bold tabular-nums">
+                          {getMedalEmoji(entry.rank) ?? entry.rank}
+                        </td>
+                        <td className="px-4 py-3 font-medium">
+                          <span className="flex items-center gap-2">
+                            <span className="truncate">{entry.userName}</span>
+                            {isMe && (
+                              <span className="font-display bg-bk-serie-a/15 text-bk-serie-a rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                                You
+                              </span>
+                            )}
+                          </span>
+                        </td>
+                        <td className="font-display px-4 py-3 text-right text-lg font-bold tabular-nums">
+                          {entry.totalScore}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="mt-8">
-        <h2 className="font-display text-lg font-semibold">
-          Members ({friendLeague.members.length})
-        </h2>
-        <ul className="border-bk-border divide-bk-border mt-3 divide-y rounded-lg border">
-          {friendLeague.members.map((member) => (
-            <li key={member.id} className="flex items-center justify-between p-3 text-sm">
-              <span>
-                {getDisplayName(member.user)}
-                {member.userId === friendLeague.creatorId && (
-                  <span className="text-bk-text-secondary ml-2 text-xs">Creator</span>
+        <section>
+          <h2 className="font-display mb-3 text-lg font-bold tracking-wide uppercase">
+            Members ({friendLeague.members.length})
+          </h2>
+          <ul className="bk-panel divide-bk-border divide-y overflow-hidden">
+            {friendLeague.members.map((member) => (
+              <li
+                key={member.id}
+                className="bg-bk-surface flex items-center justify-between gap-2 px-3.5 py-3 text-sm"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate font-medium">{getDisplayName(member.user)}</span>
+                  {member.userId === friendLeague.creatorId && (
+                    <span className="bg-bk-champion/15 text-bk-champion font-display shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                      Host
+                    </span>
+                  )}
+                </span>
+                {isCreator && member.userId !== friendLeague.creatorId && (
+                  <form action={removeMember.bind(null, friendLeague.id, member.userId)}>
+                    <button
+                      type="submit"
+                      className="text-bk-bundesliga hover:bg-bk-bundesliga/10 cursor-pointer rounded px-2 py-1 text-xs font-semibold transition-colors"
+                    >
+                      Remove
+                    </button>
+                  </form>
                 )}
-              </span>
-              {isCreator && member.userId !== friendLeague.creatorId && (
-                <form action={removeMember.bind(null, friendLeague.id, member.userId)}>
-                  <button
-                    type="submit"
-                    className="text-xs font-semibold text-red-400 hover:text-red-300"
-                  >
-                    Remove
-                  </button>
-                </form>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </main>
   );
 }

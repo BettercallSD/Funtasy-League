@@ -111,19 +111,59 @@ export function getLeague(slug: string): LeagueConfig | undefined {
 // build-time scanner can see and generate them.
 export const LEAGUE_ACCENT_CLASSES: Record<
   LeagueSlug,
-  { border: string; text: string; bg: string }
+  {
+    border: string;
+    softBorder: string;
+    text: string;
+    bg: string;
+    softBg: string;
+    ring: string;
+    heroGlow: string;
+  }
 > = {
   "premier-league": {
     border: "border-bk-premier-league",
+    softBorder: "border-bk-premier-league/40",
     text: "text-bk-premier-league",
     bg: "bg-bk-premier-league",
+    softBg: "bg-bk-premier-league/12",
+    ring: "ring-bk-premier-league/40",
+    heroGlow: "from-bk-premier-league/18 via-bk-premier-league/5 to-transparent",
   },
-  "la-liga": { border: "border-bk-la-liga", text: "text-bk-la-liga", bg: "bg-bk-la-liga" },
-  "serie-a": { border: "border-bk-serie-a", text: "text-bk-serie-a", bg: "bg-bk-serie-a" },
+  "la-liga": {
+    border: "border-bk-la-liga",
+    softBorder: "border-bk-la-liga/40",
+    text: "text-bk-la-liga",
+    bg: "bg-bk-la-liga",
+    softBg: "bg-bk-la-liga/12",
+    ring: "ring-bk-la-liga/40",
+    heroGlow: "from-bk-la-liga/18 via-bk-la-liga/5 to-transparent",
+  },
+  "serie-a": {
+    border: "border-bk-serie-a",
+    softBorder: "border-bk-serie-a/40",
+    text: "text-bk-serie-a",
+    bg: "bg-bk-serie-a",
+    softBg: "bg-bk-serie-a/12",
+    ring: "ring-bk-serie-a/40",
+    heroGlow: "from-bk-serie-a/18 via-bk-serie-a/5 to-transparent",
+  },
   bundesliga: {
     border: "border-bk-bundesliga",
+    softBorder: "border-bk-bundesliga/40",
     text: "text-bk-bundesliga",
     bg: "bg-bk-bundesliga",
+    softBg: "bg-bk-bundesliga/12",
+    ring: "ring-bk-bundesliga/40",
+    heroGlow: "from-bk-bundesliga/18 via-bk-bundesliga/5 to-transparent",
   },
-  "ligue-1": { border: "border-bk-ligue-1", text: "text-bk-ligue-1", bg: "bg-bk-ligue-1" },
+  "ligue-1": {
+    border: "border-bk-ligue-1",
+    softBorder: "border-bk-ligue-1/40",
+    text: "text-bk-ligue-1",
+    bg: "bg-bk-ligue-1",
+    softBg: "bg-bk-ligue-1/12",
+    ring: "ring-bk-ligue-1/40",
+    heroGlow: "from-bk-ligue-1/18 via-bk-ligue-1/5 to-transparent",
+  },
 };

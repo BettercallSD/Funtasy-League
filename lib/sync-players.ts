@@ -15,7 +15,10 @@ function isSupportedLeagueSlug(slug: string): slug is LeagueSlug {
 // real league roster instead of a small hand-picked fixture list. Players
 // without a dateOfBirth are skipped since the Young Player of the Season (U23) category
 // depends on it.
-export async function syncPlayersForActiveSeasons(): Promise<SyncResult[]> {
+export async function syncPlayersForActiveSeasons(options?: {
+  /** Only touch these teams — for repairing a few clubs without a full re-sync. */
+  teamIds?: string[];
+}): Promise<SyncResult[]> {
   const results: SyncResult[] = [];
 
   const seasons = await prisma.season.findMany({
@@ -47,6 +50,16 @@ export async function syncPlayersForActiveSeasons(): Promise<SyncResult[]> {
       for (const squad of squads) {
         const teamId = matchTeamByName(squad.teamExternalName, candidateTeams);
         if (!teamId) continue;
+        if (options?.teamIds && !options.teamIds.includes(teamId)) continue;
+
+        // Managers ride along on the same /teams call — no extra API usage.
+        if (squad.coachName) {
+          await prisma.coach.upsert({
+            where: { teamId },
+            update: { name: squad.coachName },
+            create: { teamId, name: squad.coachName },
+          });
+        }
 
         for (const squadPlayer of squad.players) {
           if (!squadPlayer.dateOfBirth) continue;

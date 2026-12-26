@@ -1,31 +1,40 @@
 @import "tailwindcss";
 
 :root {
-  /* Base surfaces — dark charcoal/navy, not pure black */
-  --bk-bg: #0a0e14;
-  --bk-surface: #10151d;
-  --bk-surface-raised: #161c26;
-  --bk-border: #232b38;
-  --bk-border-strong: #2f3949;
+  /* Base surfaces — obsidian broadcast dark, not pure black */
+  --bk-bg: #070a0f;
+  --bk-surface: #0e131b;
+  --bk-surface-raised: #141b26;
+  --bk-surface-elevated: #1b2433;
+  --bk-border: rgba(148, 163, 184, 0.12);
+  --bk-border-strong: rgba(148, 163, 184, 0.22);
 
   /* Text */
   --bk-text: #f1f5f9;
   --bk-text-secondary: #94a3b8;
   --bk-text-muted: #64748b;
 
-  /* Per-league accent colors, adapted from each competition's real branding
-     to sit well on a dark background rather than raw saturated web colors. */
-  --bk-league-premier-league: #7c5cfc;
+  /* Per-league accent colors, tuned for contrast on dark surfaces */
+  --bk-league-premier-league: #8b6eff;
   --bk-league-la-liga: #ff6b4a;
   --bk-league-serie-a: #22c58b;
-  --bk-league-bundesliga: #e5484d;
-  --bk-league-ligue-1: #3e7bfa;
+  --bk-league-bundesliga: #ef4444;
+  --bk-league-ligue-1: #4d8eff;
+
+  /* League table zone markers */
+  --bk-zone-champion: #fbbf24;
+  --bk-zone-ucl: #3b82f6;
+  --bk-zone-uel: #f97316;
+  --bk-zone-uecl: #10b981;
+  --bk-zone-playoff: #eab308;
+  --bk-zone-relegation: #ef4444;
 }
 
 @theme inline {
   --color-bk-bg: var(--bk-bg);
   --color-bk-surface: var(--bk-surface);
   --color-bk-surface-raised: var(--bk-surface-raised);
+  --color-bk-surface-elevated: var(--bk-surface-elevated);
   --color-bk-border: var(--bk-border);
   --color-bk-border-strong: var(--bk-border-strong);
 
@@ -39,12 +48,27 @@
   --color-bk-bundesliga: var(--bk-league-bundesliga);
   --color-bk-ligue-1: var(--bk-league-ligue-1);
 
+  --color-bk-champion: var(--bk-zone-champion);
+  --color-bk-ucl: var(--bk-zone-ucl);
+  --color-bk-uel: var(--bk-zone-uel);
+  --color-bk-uecl: var(--bk-zone-uecl);
+  --color-bk-playoff: var(--bk-zone-playoff);
+  --color-bk-relegation: var(--bk-zone-relegation);
+
   --font-display: var(--font-barlow-condensed);
   --font-sans: var(--font-inter);
 }
 
+html {
+  color-scheme: dark;
+}
+
 body {
   background: var(--bk-bg);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(148, 163, 184, 0.06), transparent 60%),
+    linear-gradient(to bottom, #070a0f, #090d14);
+  background-attachment: fixed;
   color: var(--bk-text);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
@@ -56,4 +80,123 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Shared surface & control utilities */
+.bk-panel {
+  background: var(--bk-surface);
+  border: 1px solid var(--bk-border);
+  border-radius: 0.75rem;
+}
+
+.bk-pitch-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.bk-input {
+  background: var(--bk-bg);
+  border: 1px solid var(--bk-border-strong);
+  border-radius: 0.5rem;
+  color: var(--bk-text);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.bk-input::placeholder {
+  color: var(--bk-text-muted);
+}
+
+.bk-input:focus {
+  outline: none;
+  border-color: rgba(241, 245, 249, 0.45);
+  box-shadow: 0 0 0 3px rgba(241, 245, 249, 0.08);
+}
+
+/* Subtle dark scrollbar for dense lists */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.35);
+}
+
+/* Hide scrollbars on horizontal nav tabs while preserving scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Worldie answering & reveal micro-animations (GoalScene runs on canvas) */
+@keyframes rare-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18% {
+    transform: translateX(-7px);
+  }
+  36% {
+    transform: translateX(6px);
+  }
+  54% {
+    transform: translateX(-4px);
+  }
+  72% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes rare-reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rare-shake {
+  animation: rare-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.rare-reveal-in {
+  animation: rare-reveal-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rare-shake,
+  .rare-reveal-in {
+    animation-duration: 0.01s;
+  }
+}
+
+@keyframes goal-fan {
+  50% {
+    transform: translateY(var(--jump));
+  }
+}
+.goal-fan {
+  animation: goal-fan var(--jump-time) ease-in-out var(--jump-count);
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-fan {
+    animation: none;
+  }
 }

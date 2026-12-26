@@ -16,6 +16,8 @@ const STANDALONE_DIGITS = /\b\d+\b/g;
 
 export function normalizeTeamName(name: string): string {
   return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // "München" -> "Munchen"
     .toLowerCase()
     .replace(FILLER_WORDS, " ")
     .replace(STANDALONE_DIGITS, " ")
@@ -24,11 +26,32 @@ export function normalizeTeamName(name: string): string {
     .trim();
 }
 
+// Official names that share no whole word with the name an admin would type
+// (or only a misleading one: "Milano" is not the word "Milan"). Left to
+// guesswork these either fail to match or, worse, land on the wrong club.
+// [official football-data.org name, name used in our database]
+const TEAM_ALIASES: [string, string][] = [
+  ["FC Internazionale Milano", "Inter Milan"],
+  ["FC Bayern München", "Bayern Munich"],
+  ["Borussia Mönchengladbach", "Borussia M'gladbach"],
+  ["Stade Brestois 29", "Brest"],
+  ["Olympique Lyonnais", "Lyon"],
+  ["Stade Rennais FC 1901", "Rennes"],
+];
+const ALIAS_BY_EXTERNAL = new Map(
+  TEAM_ALIASES.map(([external, ours]) => [normalizeTeamName(external), normalizeTeamName(ours)]),
+);
+
 export function matchTeamByName(
   externalName: string,
   candidateTeams: { id: string; name: string }[],
 ): string | null {
   const normalizedExternal = normalizeTeamName(externalName);
+  const aliasTarget = ALIAS_BY_EXTERNAL.get(normalizedExternal);
+  if (aliasTarget) {
+    const aliased = candidateTeams.find((team) => normalizeTeamName(team.name) === aliasTarget);
+    if (aliased) return aliased.id;
+  }
   for (const team of candidateTeams) {
     if (normalizeTeamName(team.name) === normalizedExternal) return team.id;
   }

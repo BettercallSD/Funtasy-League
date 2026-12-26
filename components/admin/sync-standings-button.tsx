@@ -49,13 +49,14 @@ export function SyncStandingsButton() {
         disabled={isPending}
         className="border-bk-border rounded-full border px-4 py-2 text-sm font-semibold disabled:opacity-50"
       >
-        {isPending ? "Syncing…" : "Sync standings + players now"}
+        {isPending ? "Syncing…" : "Sync standings, players + matches now"}
       </button>
       {error && <p className="text-bk-bundesliga mt-2 text-sm">{error}</p>}
       {result && (
         <div className="mt-2 space-y-3">
           <ResultList title="Players" results={result.players} />
           <ResultList title="Standings" results={result.standings} />
+          <ResultList title="Matches" results={result.matches} />
         </div>
       )}
     </div>

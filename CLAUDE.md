@@ -161,3 +161,41 @@ can still use guest mode, just not the ranked one.
   that league-season. "Public" describes the scope (every signed-up predictor, not a private
   friend group) — viewing still requires being signed in, same as the live projected leaderboard;
   neither is visible to a logged-out or guest visitor, who gets sent to sign in instead.
+
+## Match ratings (separate mode from the prediction game)
+
+After a match finishes, signed-in users rate the players who started, the substitutes who came on,
+and each team's manager, 1–10. Ratings never feed prediction scoring.
+
+- **Data:** `Match` rows (fixtures/results) and `Coach` rows (current manager per team) are synced
+  from football-data.org by Vercel Cron (`/api/cron/sync-matches`, plus coaches in the squad sync).
+  The free tier has **no lineup/bench/substitution data**, so the Started / Sub-on tag is chosen
+  by the rater, and a player's displayed role is the majority tag. When a paid lineup provider is
+  added, only the match sync changes — the `MatchRating` tables stay the same.
+- **Rules (`lib/match-ratings.ts`):** rating opens when a match is `FINISHED` and closes
+  `RATING_WINDOW_HOURS` (7 days) after kickoff. A user's submission replaces their earlier ratings
+  for that match (edit or clear freely until the window closes). At most 11 starters and 9 subs per
+  team. A player's/manager's fan average is hidden until `MIN_VOTES_TO_SHOW` (3) votes.
+- **Pages:** `/leagues/[slug]/matches` (finished matches), `/matches/[id]` (rate + fan ratings).
+- **Security:** the submit action checks the session, validates with Zod, rate-limits per user,
+  and verifies every rated player/manager belongs to one of the two teams in that match.
+
+## Worldie (daily rarity trivia, separate mode; routes and code use "rare")
+
+Seven prompts per UTC day (4 from our squad data, 3 history questions from the hand-written
+`lib/rare/trivia.ts`: famous matches and Ballon d'Or winners), 30 seconds each, e.g. "Name a defender in Serie A". Signed-in users pick one answer each from
+search; the fewer other players pick the same answer, the more it scores. Picks lock in and can't be
+changed. Never feeds prediction scoring.
+
+- **Prompts:** generated lazily the first time anyone opens `/rare` for a day
+  (`lib/rare/generator.ts`), from templates over our own Player/Team data, seeded by the date. A prompt
+  is only used if enough valid answers exist. Each prompt stores a machine-readable filter
+  (`lib/rare/filters.ts`) used both to offer search results and to reject invalid picks server-side.
+- **Scoring (`lib/rare/scoring.ts`):** a prompt is scored only once the day is over (midnight UTC) and
+  only if it got `MIN_PICKS_TO_SCORE` (10) answers — rarity needs a crowd. Tiers by share of players who
+  gave the same answer: unique 100, ≤5% 85, ≤15% 60, ≤35% 30, else 10. Scoring runs on demand when a
+  finished day's results page is opened (`ensureScored`, idempotent).
+- **Hand-set scores (`lib/rare/fixed-points.ts`, `trivia.ts`):** history questions and a few squad
+  questions score by how obvious the answer is (20-100), final the moment you shoot. Squad questions
+  with no rule are scored by the crowd as above.
+- **Pages:** `/rare` (play today), `/rare/results?date=` (my answers, most common answers, day leaderboard).

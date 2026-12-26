@@ -1,0 +1,3 @@
+ALTER TYPE "RareKind" ADD VALUE 'TRIVIA';
+
+ALTER TABLE "RarePick" ADD COLUMN "answerKey" TEXT;

@@ -33,7 +33,21 @@ export interface SquadPlayer {
 
 export interface TeamSquad {
   teamExternalName: string;
+  coachName: string | null;
   players: SquadPlayer[];
+}
+
+export type ExternalMatchStatus = "SCHEDULED" | "LIVE" | "FINISHED" | "OTHER";
+
+export interface ExternalMatch {
+  externalId: number;
+  kickoffAt: Date;
+  matchday: number | null;
+  status: ExternalMatchStatus;
+  homeTeamExternalName: string;
+  awayTeamExternalName: string;
+  homeScore: number | null;
+  awayScore: number | null;
 }
 
 async function footballDataFetch(path: string): Promise<unknown> {
@@ -80,11 +94,13 @@ export async function fetchSquads(leagueSlug: LeagueSlug): Promise<TeamSquad[]> 
   const data = (await footballDataFetch(`/competitions/${code}/teams`)) as {
     teams: {
       name: string;
+      coach?: { name?: string | null } | null;
       squad: { name: string; position?: string | null; dateOfBirth?: string | null }[];
     }[];
   };
   return data.teams.map((team) => ({
     teamExternalName: team.name,
+    coachName: team.coach?.name?.trim() || null,
     players: (team.squad ?? []).map((player) => ({
       name: player.name,
       position: player.position ?? null,
@@ -104,6 +120,41 @@ export async function fetchTeamCrests(leagueSlug: LeagueSlug): Promise<TeamCrest
     teams: { name: string; crest: string | null }[];
   };
   return data.teams.map((team) => ({ teamExternalName: team.name, crestUrl: team.crest ?? null }));
+}
+
+function toMatchStatus(raw: string): ExternalMatchStatus {
+  if (raw === "FINISHED") return "FINISHED";
+  if (raw === "IN_PLAY" || raw === "PAUSED") return "LIVE";
+  if (raw === "SCHEDULED" || raw === "TIMED") return "SCHEDULED";
+  return "OTHER";
+}
+
+// One call returns the whole season's fixtures and results.
+export async function fetchMatches(leagueSlug: LeagueSlug): Promise<ExternalMatch[]> {
+  const code = COMPETITION_CODES[leagueSlug];
+  const data = (await footballDataFetch(`/competitions/${code}/matches`)) as {
+    matches: {
+      id: number;
+      utcDate: string;
+      status: string;
+      matchday?: number | null;
+      homeTeam: { name?: string | null };
+      awayTeam: { name?: string | null };
+      score?: { fullTime?: { home?: number | null; away?: number | null } };
+    }[];
+  };
+  return data.matches
+    .filter((match) => match.homeTeam.name && match.awayTeam.name)
+    .map((match) => ({
+      externalId: match.id,
+      kickoffAt: new Date(match.utcDate),
+      matchday: match.matchday ?? null,
+      status: toMatchStatus(match.status),
+      homeTeamExternalName: match.homeTeam.name as string,
+      awayTeamExternalName: match.awayTeam.name as string,
+      homeScore: match.score?.fullTime?.home ?? null,
+      awayScore: match.score?.fullTime?.away ?? null,
+    }));
 }
 
 export function delay(ms: number): Promise<void> {

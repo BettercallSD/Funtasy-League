@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setUsername } from "@/lib/actions/user-actions";
+import { CheckIcon } from "@/components/icons";
 
 export function UsernameForm({ currentUsername }: { currentUsername: string | null }) {
   const [value, setValue] = useState(currentUsername ?? "");
@@ -24,24 +25,29 @@ export function UsernameForm({ currentUsername }: { currentUsername: string | nu
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-2 flex flex-wrap items-center gap-2">
+    <form onSubmit={handleSubmit} className="mt-3 flex flex-wrap items-center gap-2">
       <input
         type="text"
         value={value}
         onChange={(event) => setValue(event.target.value)}
         placeholder="Pick a username…"
         maxLength={20}
-        className="border-bk-border bg-bk-bg w-48 rounded-md border px-3 py-2 text-sm"
+        className="bk-input w-52 px-3 py-2 text-sm"
       />
       <button
         type="submit"
         disabled={isPending || value.trim().length === 0}
-        className="border-bk-border rounded-full border px-4 py-2 text-sm font-semibold disabled:opacity-50"
+        className="font-display border-bk-border-strong bg-bk-surface-elevated text-bk-text hover:bg-bk-surface-raised cursor-pointer rounded-lg border px-4 py-2 text-xs font-bold tracking-wide uppercase transition-colors disabled:opacity-40"
       >
         {currentUsername ? "Update" : "Save"}
       </button>
-      {saved && <span className="text-bk-serie-a text-sm">Saved.</span>}
-      {error && <span className="text-bk-bundesliga text-sm">{error}</span>}
+      {saved && (
+        <span className="text-bk-serie-a flex items-center gap-1 text-xs font-medium">
+          <CheckIcon className="h-3.5 w-3.5" />
+          Saved
+        </span>
+      )}
+      {error && <span className="text-bk-bundesliga text-xs font-medium">{error}</span>}
     </form>
   );
 }
