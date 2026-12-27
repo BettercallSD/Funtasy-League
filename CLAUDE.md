@@ -182,8 +182,9 @@ and each team's manager, 1–10. Ratings never feed prediction scoring.
 
 ## Worldie (daily rarity trivia, separate mode; routes and code use "rare")
 
-Seven prompts per UTC day (4 from our squad data, 3 history questions from the hand-written
-`lib/rare/trivia.ts`: famous matches and Ballon d'Or winners), 30 seconds each, e.g. "Name a defender in Serie A". Signed-in users pick one answer each from
+Seven prompts per UTC day (3 from our squad data: club squads and positions, goalkeepers, age
+groups; 4 history questions from the hand-written `lib/rare/trivia.ts`: 2 famous scorelines,
+1 award, 1 trophy winners), 30 seconds each. Signed-in users pick one answer each from
 search; the fewer other players pick the same answer, the more it scores. Picks lock in and can't be
 changed. Never feeds prediction scoring.
 
@@ -195,7 +196,8 @@ changed. Never feeds prediction scoring.
   only if it got `MIN_PICKS_TO_SCORE` (10) answers — rarity needs a crowd. Tiers by share of players who
   gave the same answer: unique 100, ≤5% 85, ≤15% 60, ≤35% 30, else 10. Scoring runs on demand when a
   finished day's results page is opened (`ensureScored`, idempotent).
-- **Hand-set scores (`lib/rare/fixed-points.ts`, `trivia.ts`):** history questions and a few squad
-  questions score by how obvious the answer is (20-100), final the moment you shoot. Squad questions
-  with no rule are scored by the crowd as above.
+- **Preset scores (`lib/rare/fixed-points.ts`, `trivia.ts`):** final the moment you shoot. History
+  answers are hand-set (20-100) by how obvious they are. Squad answers are ranked against the other
+  valid answers by Wikipedia pageviews (`lib/rare/fame.json`, rebuilt with
+  `npx tsx scripts/build-fame.ts` after a squad sync): the better known, the fewer points.
 - **Pages:** `/rare` (play today), `/rare/results?date=` (my answers, most common answers, day leaderboard).

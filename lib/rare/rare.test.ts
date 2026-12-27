@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MIN_PICKS_TO_SCORE, scorePrompt, tierForShare } from "./scoring";
 import { buildPlayerWhere } from "./filters";
-import { fixedPoints, UNLISTED_POINTS } from "./fixed-points";
+import { fixedPoints } from "./fixed-points";
 import { tierForPoints } from "./scoring";
 import { generateDailyPrompts, PROMPTS_PER_DAY, seedFromDate } from "./generator";
 
@@ -68,7 +68,7 @@ describe("generateDailyPrompts", () => {
   it("skips prompts with too few valid answers", async () => {
     const result = await generateDailyPrompts("2026-12-25", async () => 0);
     // Only the hand-written history questions survive.
-    expect(result).toHaveLength(3);
+    expect(result).toHaveLength(4);
     expect(result.every((prompt) => prompt.kind === "TRIVIA")).toBe(true);
   });
 });
@@ -86,14 +86,13 @@ describe("fixedPoints", () => {
     expect(tierForPoints(22)).toBe("CROWD");
   });
 
-  it("applies squad rules, and leaves other squad questions to the crowd", () => {
-    const keeper = {
-      kind: "PLAYER" as const,
-      filter: { leagueSlug: "ligue-1", position: "Goalkeeper" },
-    };
-    expect(fixedPoints(keeper, { id: "1", name: "Matvei Safonov" })).toBe(20);
-    expect(fixedPoints(keeper, { id: "2", name: "Someone Else" })).toBe(UNLISTED_POINTS);
-    const other = { kind: "PLAYER" as const, filter: { teamName: "Lyon" } };
-    expect(fixedPoints(other, { id: "3", name: "Anyone" })).toBeNull();
+  it("ranks squad answers by how well known they are", () => {
+    const prompt = { kind: "PLAYER" as const, filter: { teamName: "Lyon" } };
+    const pool = ["Star", "Known", "Squad", "Bench", "Youth"];
+    const views = { star: 900, known: 500, squad: 200, bench: 50, youth: 1 };
+    const score = (name: string) => fixedPoints(prompt, { id: name, name }, pool, views);
+    expect(score("Star")).toBe(20);
+    expect(score("Youth")).toBe(100);
+    expect(score("Known")!).toBeLessThan(score("Bench")!);
   });
 });

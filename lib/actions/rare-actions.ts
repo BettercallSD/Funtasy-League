@@ -16,6 +16,7 @@ import {
   type RarityTierName,
 } from "@/lib/rare/scoring";
 import { fixedPoints } from "@/lib/rare/fixed-points";
+import { buildPlayerWhere, playerFilterSchema } from "@/lib/rare/filters";
 
 // Rarity "so far" — final points settle after the day ends, since later
 // answers change how rare an earlier one turns out to be.
@@ -66,7 +67,19 @@ export async function submitRarePick(input: unknown): Promise<RareReveal> {
     prompt.kind === "PLAYER"
       ? await prisma.player.findUnique({ where: { id: values.answerId }, select: { name: true } })
       : null;
-  const fixed = fixedPoints(prompt, { id: values.answerId, name: player?.name ?? "" });
+  // Squad answers are ranked against everyone else who would have been valid.
+  const pool =
+    prompt.kind === "PLAYER"
+      ? await prisma.player.findMany({
+          where: buildPlayerWhere(playerFilterSchema.parse(prompt.filter)),
+          select: { name: true },
+        })
+      : [];
+  const fixed = fixedPoints(
+    prompt,
+    { id: values.answerId, name: player?.name ?? "" },
+    pool.map((p) => p.name),
+  );
 
   try {
     await prisma.rarePick.create({

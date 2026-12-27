@@ -1,13 +1,11 @@
 import { normalizeName } from "../normalize-name";
 import type { PlayerFilter } from "./filters";
 import { getTrivia } from "./trivia";
+import fame from "./fame.json";
 
-// Hand-set scores by how obvious an answer is. With few players, "how many
-// others picked it" says nothing, so these apply the moment you shoot.
-// Squad questions with no rule here are still scored by the crowd.
-
-/** What any answer not named in a squad rule is worth. */
-export const UNLISTED_POINTS = 70;
+// Scores set in advance by how niche an answer is, so they apply the moment
+// you shoot. History answers are hand-set in trivia.ts; squad answers are
+// ranked by Wikipedia pageviews (fame.json) among that question's answers.
 
 interface SquadRule {
   applies: (filter: PlayerFilter) => boolean;
@@ -26,15 +24,36 @@ const SQUAD_RULES: SquadRule[] = [
   },
 ];
 
+const VIEWS: Record<string, number> = fame;
+
+/** Points by the share of the other valid answers that are better known. */
+function pointsForRank(betterKnown: number): number {
+  if (betterKnown < 0.1) return 20;
+  if (betterKnown < 0.3) return 30;
+  if (betterKnown < 0.6) return 60;
+  if (betterKnown < 0.85) return 85;
+  return 100;
+}
+
+/** `pool` is the names of every valid answer to a squad question. */
 export function fixedPoints(
   prompt: { kind: "PLAYER" | "TEAM" | "TRIVIA"; filter: unknown },
   answer: { id: string; name: string },
+  pool: string[] = [],
+  views: Record<string, number> = VIEWS,
 ): number | null {
   if (prompt.kind === "TRIVIA") {
     return getTrivia(prompt.filter)?.answers.find((a) => a.id === answer.id)?.points ?? null;
   }
   if (prompt.kind !== "PLAYER") return null;
+  const name = normalizeName(answer.name);
   const rule = SQUAD_RULES.find((r) => r.applies(prompt.filter as PlayerFilter));
-  if (!rule) return null;
-  return rule.points[normalizeName(answer.name)] ?? UNLISTED_POINTS;
+  if (rule?.points[name] !== undefined) return rule.points[name];
+  // Players whose pageviews aren't fetched yet are left to crowd scoring
+  // rather than passed off as unknowns.
+  const mine = views[name];
+  const known = pool.map((other) => views[normalizeName(other)]).filter((n) => n !== undefined);
+  if (mine === undefined || known.length < 2) return null;
+  const above = known.filter((n) => n > mine).length;
+  return pointsForRank(above / (known.length - 1));
 }

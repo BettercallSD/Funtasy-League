@@ -5,7 +5,6 @@ import { TRIVIA } from "./trivia";
 export const PROMPTS_PER_DAY = 7;
 /** A prompt needs at least this many valid answers, or it's too narrow to be fun. */
 export const MIN_VALID_ANSWERS = 8;
-const MIN_VALID_TEAM_ANSWERS = 3;
 const MIN_VALID_CLUB_ANSWERS = 5;
 
 /** Football season a date falls in, e.g. "2026/27". */
@@ -14,8 +13,8 @@ export function seasonLabel(date: string): string {
   const start = Number(date.slice(5, 7)) >= 7 ? year : year - 1;
   return `${start}/${String(start + 1).slice(2)}`;
 }
-const MATCH_TRIVIA_PER_DAY = 2;
-const BALLON_TRIVIA_PER_DAY = 1;
+// History questions per day; squad questions fill the rest.
+const TRIVIA_PER_DAY = { match: 2, award: 1, trophy: 1 } as const;
 
 export type GeneratedPrompt =
   | { text: string; kind: "PLAYER"; filter: PlayerFilter }
@@ -45,7 +44,6 @@ export function seedFromDate(date: string): number {
   return hash >>> 0;
 }
 
-const LETTERS = "abcdfgjlmnprst".split("");
 const POSITIONS = [
   { value: "Goalkeeper", label: "goalkeeper" },
   { value: "Defence", label: "defender" },
@@ -113,15 +111,6 @@ const TEMPLATES: Template[] = [
   },
   (rng) => {
     const league = pick(rng, LEAGUES).slug;
-    const year = 1992 + Math.floor(rng() * 15); // 1992-2006
-    return {
-      kind: "PLAYER",
-      text: `Name a ${leagueName(league)} player born in ${year}`,
-      filter: { leagueSlug: league, bornYear: year },
-    };
-  },
-  (rng) => {
-    const league = pick(rng, LEAGUES).slug;
     const age = 32 + Math.floor(rng() * 4); // 32-35
     return {
       kind: "PLAYER",
@@ -140,22 +129,8 @@ const TEMPLATES: Template[] = [
     };
   },
   (rng) => {
-    const league = pick(rng, LEAGUES).slug;
-    const letter = pick(rng, LETTERS);
-    return {
-      kind: "PLAYER",
-      text: `Name a ${leagueName(league)} player whose first name or surname starts with ${letter.toUpperCase()}`,
-      filter: { leagueSlug: league, startsWith: letter },
-    };
-  },
-  (rng) => {
-    const league = pick(rng, LEAGUES).slug;
-    const letter = pick(rng, LETTERS);
-    return {
-      kind: "TEAM",
-      text: `Name a ${leagueName(league)} club starting with ${letter.toUpperCase()}`,
-      filter: { leagueSlug: league, startsWith: letter },
-    };
+    const club = pick(rng, CLUBS);
+    return { kind: "PLAYER", text: `Name a ${club} player`, filter: { teamName: club } };
   },
 ];
 
@@ -165,7 +140,7 @@ function promptKey(prompt: GeneratedPrompt): string {
 
 function pickTrivia(
   rng: () => number,
-  category: "match" | "ballon",
+  category: keyof typeof TRIVIA_PER_DAY,
   count: number,
 ): GeneratedPrompt[] {
   const pool = TRIVIA.filter((question) => question.category === category);
@@ -186,10 +161,9 @@ export async function generateDailyPrompts(
   const rng = mulberry32(seedFromDate(date));
   const chosen: GeneratedPrompt[] = [];
   const seen = new Set<string>();
-  const trivia = [
-    ...pickTrivia(rng, "match", MATCH_TRIVIA_PER_DAY),
-    ...pickTrivia(rng, "ballon", BALLON_TRIVIA_PER_DAY),
-  ];
+  const trivia = (["match", "award", "trophy"] as const).flatMap((category) =>
+    pickTrivia(rng, category, TRIVIA_PER_DAY[category]),
+  );
   const fromData = PROMPTS_PER_DAY - trivia.length;
 
   for (let attempt = 0; attempt < 200 && chosen.length < fromData; attempt += 1) {
@@ -201,11 +175,9 @@ export async function generateDailyPrompts(
     seen.add(key);
 
     const needed =
-      candidate.kind === "TEAM"
-        ? MIN_VALID_TEAM_ANSWERS
-        : candidate.kind === "PLAYER" && candidate.filter.teamName
-          ? MIN_VALID_CLUB_ANSWERS
-          : MIN_VALID_ANSWERS;
+      candidate.kind === "PLAYER" && candidate.filter.teamName
+        ? MIN_VALID_CLUB_ANSWERS
+        : MIN_VALID_ANSWERS;
     if ((await countAnswers(candidate)) >= needed) {
       // Squad answers change every window, so say which season we mean.
       chosen.push({ ...candidate, text: `${candidate.text} (${seasonLabel(date)} squad)` });

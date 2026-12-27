@@ -194,7 +194,7 @@ export function RarePromptCard({
             setPhase({ kind: "idle" });
             setError(null);
           }}
-          placeholder={kind === "TEAM" ? "Type a club name…" : "Type a player name…"}
+          placeholder={kind === "PLAYER" ? "Type a player name…" : "Type your answer…"}
           className={`bk-input mt-5 w-full px-3.5 py-3 text-base ${
             phase.kind === "none" ? "border-bk-bundesliga/60" : ""
           }`}
