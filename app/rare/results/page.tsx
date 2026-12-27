@@ -5,6 +5,7 @@ import { getDisplayName } from "@/lib/display-name";
 import { ensureScored, isValidDay, shiftDay, utcDay } from "@/lib/rare/daily";
 import { MIN_PICKS_TO_SCORE, TIER_EMOJI, TIER_LABELS, pickKey } from "@/lib/rare/scoring";
 import { getTrivia } from "@/lib/rare/trivia";
+import { puzzleNumber } from "@/lib/rare/scoring";
 import { SparklesIcon } from "@/components/icons";
 
 export default async function RareResultsPage({
@@ -113,8 +114,7 @@ export default async function RareResultsPage({
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:py-10">
       <div className="border-bk-champion border-l-4 pl-4">
         <p className="font-display text-bk-champion flex items-center gap-1.5 text-xs font-bold tracking-widest uppercase">
-          <SparklesIcon className="h-3.5 w-3.5" />
-          {date}
+          <SparklesIcon className="h-3.5 w-3.5" />#{puzzleNumber(date)} · {date}
         </p>
         <h1 className="font-display mt-0.5 text-3xl font-bold uppercase sm:text-4xl">
           Worldie Results

@@ -625,7 +625,16 @@ const TIER_LABELS_BY_OUTCOME: Record<SceneOutcome, string> = {
   MISS: "Missed",
 };
 
-export function GoalScene({ tier, points }: { tier: SceneOutcome | null; points?: number }) {
+export function GoalScene({
+  tier,
+  points,
+  backdrop = false,
+}: {
+  tier: SceneOutcome | null;
+  points?: number;
+  /** A still, full-size stadium behind the question card: no replay, no captions. */
+  backdrop?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playNonce, setPlayNonce] = useState(0);
 
@@ -639,9 +648,11 @@ export function GoalScene({ tier, points }: { tier: SceneOutcome | null; points?
     if (!ctx) return;
 
     const turfPattern = createTurfPattern(ctx);
-    const prefersReduced =
+    const still =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // A backdrop never leaves the moment before the kick.
+    const prefersReduced = still && !backdrop;
 
     let rafId = 0;
     let width = 560;
@@ -654,14 +665,18 @@ export function GoalScene({ tier, points }: { tier: SceneOutcome | null; points?
       width = rect.width;
       height = rect.height;
       // Render small and scale up unsmoothed: chunky retro pixels.
-      const dpr = Math.min(1, 280 / width);
+      const dpr = Math.min(1, (backdrop ? 480 : 280) / width);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     resize();
 
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver(() => {
+      resize();
+      // Resizing clears the canvas, and a still backdrop has no next frame.
+      if (backdrop) rafId = requestAnimationFrame(frame);
+    });
     observer.observe(canvas);
 
     const baseCamZ = shot.camBaseZ ?? 16.5;
@@ -1850,7 +1865,7 @@ export function GoalScene({ tier, points }: { tier: SceneOutcome | null; points?
       const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
       lastTs = ts;
 
-      if (!prefersReduced) {
+      if (!prefersReduced && !backdrop) {
         if (hitStopLeft > 0) hitStopLeft -= rawDt;
         else {
           // A beat of slow motion as boot meets ball on the recreated goals.
@@ -2003,7 +2018,7 @@ export function GoalScene({ tier, points }: { tier: SceneOutcome | null; points?
       drawBanner();
       drawBroadcastSting();
 
-      if (!prefersReduced && (simTime < totalSim || particles.length > 0)) {
+      if (!backdrop && !prefersReduced && (simTime < totalSim || particles.length > 0)) {
         rafId = requestAnimationFrame(frame);
       }
     }
@@ -2014,7 +2029,17 @@ export function GoalScene({ tier, points }: { tier: SceneOutcome | null; points?
       cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [shot, shotKey, playNonce, points]);
+  }, [shot, shotKey, playNonce, points, backdrop]);
+
+  if (backdrop) {
+    return (
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]"
+      />
+    );
+  }
 
   return (
     <div className="border-bk-border-strong relative aspect-[16/10] w-full overflow-hidden rounded-xl border bg-[#060a10] shadow-2xl shadow-black/60">

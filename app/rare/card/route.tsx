@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { utcDay } from "@/lib/rare/daily";
 import { getMyDay } from "@/lib/rare/my-day";
+import { puzzleNumber } from "@/lib/rare/scoring";
 import { TIER_LABELS, type RarityTierName } from "@/lib/rare/scoring";
 
 // 1080x1920 "story" image of the signed-in user's day, for sharing. Uses
@@ -42,7 +43,9 @@ export async function GET() {
         FUNTASY LEAGUE
       </div>
       <div style={{ display: "flex", fontSize: 108, fontWeight: 700, marginTop: 20 }}>Worldie</div>
-      <div style={{ display: "flex", fontSize: 38, color: "#94a3b8", marginTop: 10 }}>{date}</div>
+      <div
+        style={{ display: "flex", fontSize: 38, color: "#94a3b8", marginTop: 10 }}
+      >{`#${puzzleNumber(date)} · ${date}`}</div>
 
       <div style={{ display: "flex", flexDirection: "column", marginTop: 70, gap: 22 }}>
         {prompts.map((prompt, index) => {

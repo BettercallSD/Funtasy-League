@@ -8,13 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { parseOrThrow } from "@/lib/parse-or-throw";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isValidAnswer, utcDay } from "@/lib/rare/daily";
-import {
-  MIN_PICKS_TO_SCORE,
-  TIER_POINTS,
-  tierForPoints,
-  tierForShare,
-  type RarityTierName,
-} from "@/lib/rare/scoring";
+import { tierForPoints, type RarityTierName } from "@/lib/rare/scoring";
 import { fixedPoints } from "@/lib/rare/fixed-points";
 import { buildPlayerWhere, playerFilterSchema } from "@/lib/rare/filters";
 
@@ -87,7 +81,7 @@ export async function submitRarePick(input: unknown): Promise<RareReveal> {
         promptId: prompt.id,
         userId,
         points: fixed,
-        tier: fixed === null ? null : tierForPoints(fixed),
+        tier: tierForPoints(fixed),
         playerId: prompt.kind === "PLAYER" ? values.answerId : null,
         teamId: prompt.kind === "TEAM" ? values.answerId : null,
         answerKey: prompt.kind === "TRIVIA" ? values.answerId : null,
@@ -117,11 +111,7 @@ export async function submitRarePick(input: unknown): Promise<RareReveal> {
   ]);
 
   revalidatePath("/rare");
-  if (fixed !== null) {
-    return { total, same, tier: tierForPoints(fixed), points: fixed, fixed: true };
-  }
-  const tier = total >= MIN_PICKS_TO_SCORE ? tierForShare(same, total) : null;
-  return { total, same, tier, points: tier ? TIER_POINTS[tier] : null, fixed: false };
+  return { total, same, tier: tierForPoints(fixed), points: fixed, fixed: true };
 }
 
 const skipRarePickSchema = z.object({ promptId: z.string().min(1) });

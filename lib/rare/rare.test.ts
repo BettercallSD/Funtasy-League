@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { MIN_PICKS_TO_SCORE, scorePrompt, tierForShare } from "./scoring";
+import { MIN_PICKS_TO_SCORE, scorePrompt, tierForShare, puzzleNumber } from "./scoring";
 import { buildPlayerWhere } from "./filters";
 import { fixedPoints } from "./fixed-points";
 import { tierForPoints } from "./scoring";
 import { generateDailyPrompts, PROMPTS_PER_DAY, seedFromDate } from "./generator";
+
+describe("puzzleNumber", () => {
+  it("counts up one a day from launch", () => {
+    expect(puzzleNumber("2026-12-26")).toBe(1);
+    expect(puzzleNumber("2026-12-27")).toBe(2);
+    expect(puzzleNumber("2027-01-01")).toBe(7);
+  });
+});
 
 describe("tierForShare", () => {
   it("rates a lone pick legendary and crowds as common", () => {

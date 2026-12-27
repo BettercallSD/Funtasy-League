@@ -7,7 +7,7 @@ import { RarePromptCard, type RareOption } from "@/components/rare-prompt-card";
 import { crowdCue, GoalScene, type SceneOutcome } from "@/components/goal-scene";
 import { isMuted, playCrowd, setMuted } from "@/lib/rare/crowd-sound";
 import { DownloadIcon, ShareIcon } from "@/components/icons";
-import { MIN_PICKS_TO_SCORE, TIER_BLURBS, TIER_EMOJI, TIER_LABELS } from "@/lib/rare/scoring";
+import { oneIn, puzzleNumber, TIER_EMOJI, TIER_LABELS } from "@/lib/rare/scoring";
 
 export interface GamePrompt {
   id: string;
@@ -43,65 +43,38 @@ function useCrowdNoise(outcome: SceneOutcome) {
 
 function RevealPanel({ option, reveal }: { option: RareOption; reveal: RareReveal }) {
   useCrowdNoise(reveal.tier ?? "NONE");
+  const points = reveal.points ?? 0;
   return (
     <div>
-      <div className="rare-reveal-in">
-        <GoalScene
-          key={option.id}
-          tier={reveal.tier}
-          points={reveal.tier ? (reveal.points ?? undefined) : undefined}
-        />
-      </div>
-
-      <div className="bg-bk-surface-raised border-bk-border mt-3.5 flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
+      <div className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           {option.crestUrl && (
             // eslint-disable-next-line @next/next/no-img-element -- external club crest
             <img
               src={option.crestUrl}
               alt=""
-              width={24}
-              height={24}
-              className="h-6 w-6 shrink-0 object-contain"
+              width={28}
+              height={28}
+              className="h-7 w-7 shrink-0 object-contain"
             />
           )}
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{option.name}</p>
-            {option.teamName && (
-              <p className="text-bk-text-muted truncate text-[11px]">{option.teamName}</p>
+            {reveal.tier && (
+              <p className="text-bk-text-muted truncate text-[11px]">
+                {TIER_LABELS[reveal.tier]} · about 1 in {oneIn(points)} players say this (our
+                estimate)
+              </p>
             )}
           </div>
         </div>
-        {reveal.tier && (
-          <span className="font-display text-bk-champion shrink-0 text-xl font-bold tabular-nums">
-            +{reveal.points}
-          </span>
-        )}
+        <span className="font-display text-bk-champion shrink-0 text-4xl font-bold tabular-nums">
+          +{points}
+        </span>
       </div>
-
-      {reveal.tier ? (
-        <div className="mt-3 text-center">
-          <p className="font-display text-2xl font-bold tracking-wide uppercase">
-            {TIER_EMOJI[reveal.tier]} {TIER_LABELS[reveal.tier]}
-          </p>
-          <p className="text-bk-text-secondary mt-0.5 text-sm">{TIER_BLURBS[reveal.tier]}</p>
-          {!reveal.fixed && (
-            <p className="text-bk-text-muted mt-1.5 text-xs">
-              {reveal.same === 1
-                ? "Unique pick so far"
-                : `${reveal.same} of ${reveal.total} picked this so far`}{" "}
-              · settles midnight UTC
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="mt-3 text-center">
-          <p className="text-bk-text-secondary text-xs">
-            {reveal.total} {reveal.total === 1 ? "answer" : "answers"} so far — rarity unlocks at{" "}
-            {MIN_PICKS_TO_SCORE}+ picks.
-          </p>
-        </div>
-      )}
+      <div className="rare-reveal-in">
+        <GoalScene key={option.id} tier={reveal.tier} points={points} />
+      </div>
     </div>
   );
 }
@@ -110,14 +83,15 @@ function TimeUpPanel({ gaveUp }: { gaveUp: boolean }) {
   useCrowdNoise("MISS");
   return (
     <div className="text-center">
+      <p className="font-display text-bk-bundesliga mb-2 text-4xl font-bold tabular-nums">+0</p>
       <div className="rare-reveal-in">
         <GoalScene tier="MISS" />
       </div>
-      <p className="font-display text-bk-bundesliga mt-4 text-4xl font-bold uppercase">
+      <p className="font-display text-bk-bundesliga mt-3 text-2xl font-bold uppercase">
         Sitter missed!
       </p>
       <p className="text-bk-text-secondary mt-1.5 text-sm italic">
-        {gaveUp ? "You passed it up." : "Open goal, and you skied it. Clock ran out."} 0 points.
+        {gaveUp ? "You passed it up." : "Open goal, and you skied it. Clock ran out."}
       </p>
     </div>
   );
@@ -140,9 +114,9 @@ function shareText(date: string, entries: Entry[]): string {
     0,
   );
   return [
-    `Funtasy League · Worldie ${date}`,
+    `Funtasy League · Worldie #${puzzleNumber(date)}`,
     line,
-    points > 0 ? `${points} pts so far` : "Rarity reveals after midnight UTC",
+    `${points} pts`,
     "Think you can find rarer answers?",
   ].join("\n");
 }
@@ -276,12 +250,12 @@ export function RareGame({
         </Link>
       </div>
 
-      <div className="bk-panel relative mt-3 overflow-hidden p-5 shadow-2xl shadow-black/40 sm:p-6">
+      <div className="bk-panel relative mt-3 p-4 shadow-2xl shadow-black/40 sm:p-6">
         {done ? (
           <div>
             <h2 className="font-display text-3xl font-bold uppercase">Full time</h2>
             <p className="text-bk-text-secondary mt-1 text-sm">
-              Final rarity and points settle after midnight UTC.
+              {score} points from {goals} goals. New questions at midnight UTC.
             </p>
             <ul className="border-bk-border divide-bk-border mt-4 divide-y overflow-hidden rounded-xl border">
               {prompts.map((p, i) => {
@@ -333,21 +307,24 @@ export function RareGame({
           </div>
         ) : revealing && answer ? (
           <div>
-            <h2 className="font-display text-xl leading-tight font-bold">{prompt.text}</h2>
-            <div className="mt-4">
+            <h2 className="font-display text-base leading-tight font-bold">{prompt.text}</h2>
+            <div className="mt-3">
               {answer === "skipped" ? (
                 <TimeUpPanel gaveUp={gaveUp} />
               ) : (
                 <RevealPanel option={answer.option} reveal={answer.reveal} />
               )}
             </div>
-            <button
-              type="button"
-              onClick={next}
-              className="font-display bg-bk-text text-bk-bg mt-5 w-full cursor-pointer rounded-xl px-5 py-3 text-sm font-bold tracking-wide uppercase transition-opacity hover:opacity-90"
-            >
-              {index + 1 >= prompts.length ? "See full time →" : "Next question →"}
-            </button>
+            <div className="bg-bk-surface sticky bottom-0 z-10 -mx-2 mt-3 px-2 py-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={next}
+                className="font-display bg-bk-text text-bk-bg w-full cursor-pointer rounded-xl px-5 py-3 text-sm font-bold tracking-wide uppercase transition-opacity hover:opacity-90"
+              >
+                {index + 1 >= prompts.length ? "See full time →" : "Next question →"}
+              </button>
+            </div>
           </div>
         ) : (
           <RarePromptCard

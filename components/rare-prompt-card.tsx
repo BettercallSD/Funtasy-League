@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { skipRarePick, submitRarePick, type RareReveal } from "@/lib/actions/rare-actions";
 import { QUESTION_SECONDS } from "@/lib/rare/scoring";
-import { ClockIcon } from "@/components/icons";
 import { unlockAudio } from "@/lib/rare/crowd-sound";
 
 export interface RareOption {
@@ -32,6 +31,8 @@ function readDeadline(promptId: string): number {
     return Date.now() + QUESTION_SECONDS * 1000;
   }
 }
+
+const TIMER_BLOCKS = 24;
 
 export function RarePromptCard({
   promptId,
@@ -159,28 +160,35 @@ export function RarePromptCard({
   return (
     <form onSubmit={handleSubmit}>
       <div className="mb-4 flex items-center gap-3">
-        <div className="bg-bk-surface-elevated h-2 flex-1 overflow-hidden rounded-full">
-          <div
-            className={`h-full rounded-full transition-[width] duration-300 ease-linear ${
-              urgent ? "bg-bk-bundesliga" : "bg-bk-champion"
-            }`}
-            style={{ width: `${(secondsLeft / QUESTION_SECONDS) * 100}%` }}
-          />
+        <div className="flex flex-1 gap-[3px]" aria-hidden="true">
+          {Array.from({ length: TIMER_BLOCKS }, (_, i) => (
+            <span
+              key={i}
+              className={`h-4 flex-1 ${
+                i < Math.ceil((secondsLeft / QUESTION_SECONDS) * TIMER_BLOCKS)
+                  ? urgent
+                    ? "bg-bk-bundesliga"
+                    : "bg-cyan-400"
+                  : "bg-bk-surface-elevated"
+              }`}
+            />
+          ))}
         </div>
         <span
-          className={`font-display inline-flex min-w-[52px] items-center justify-end gap-1 text-lg font-bold tabular-nums ${
+          className={`font-display w-8 text-right text-2xl font-bold tabular-nums ${
             urgent ? "text-bk-bundesliga" : "text-bk-text"
           }`}
-          aria-live="off"
+          aria-label={`${secondsLeft} seconds left`}
         >
-          <ClockIcon className="h-3.5 w-3.5 opacity-80" />
-          {secondsLeft}s
+          {secondsLeft}
         </span>
       </div>
 
-      <h2 className="font-display text-2xl leading-tight font-bold sm:text-3xl">{text}</h2>
+      <h2 className="font-display text-2xl leading-tight font-bold uppercase sm:text-3xl">
+        {text}
+      </h2>
 
-      <div className={misses > 0 && phase.kind === "none" ? "rare-shake" : ""}>
+      <div className={`mt-4 flex gap-3 ${misses > 0 && phase.kind === "none" ? "rare-shake" : ""}`}>
         <input
           type="text"
           value={query}
@@ -195,10 +203,17 @@ export function RarePromptCard({
             setError(null);
           }}
           placeholder={kind === "PLAYER" ? "Type a player name…" : "Type your answer…"}
-          className={`bk-input mt-5 w-full px-3.5 py-3 text-base ${
+          className={`bk-input min-w-0 flex-1 px-3.5 py-3 text-base ${
             phase.kind === "none" ? "border-bk-bundesliga/60" : ""
           }`}
         />
+        <button
+          type="submit"
+          disabled={busy || query.trim() === ""}
+          className="font-display shrink-0 cursor-pointer bg-cyan-400 px-6 text-base font-bold tracking-wide text-slate-950 uppercase transition-opacity hover:opacity-90 disabled:opacity-40"
+        >
+          {isShooting || phase.kind === "checking" ? "…" : "Shoot"}
+        </button>
       </div>
 
       {phase.kind === "confirm" && (
@@ -264,28 +279,15 @@ export function RarePromptCard({
       {error && <p className="text-bk-bundesliga mt-3 text-xs font-medium">{error}</p>}
 
       <button
-        type="submit"
-        disabled={busy || query.trim() === ""}
-        className="font-display bg-bk-champion mt-4 w-full cursor-pointer rounded-xl px-5 py-3 text-sm font-bold tracking-wide text-slate-950 uppercase transition-opacity hover:opacity-90 disabled:opacity-40"
-      >
-        {isShooting
-          ? "Shooting…"
-          : phase.kind === "checking"
-            ? "Checking…"
-            : phase.kind === "confirm"
-              ? "Yes — Shoot"
-              : "Shoot"}
-      </button>
-      <button
         type="button"
         onClick={skip}
         onBlur={() => setConfirmSkip(false)}
         disabled={isShooting}
-        className="text-bk-text-secondary hover:text-bk-text mt-3 w-full cursor-pointer text-center text-sm underline disabled:opacity-40"
+        className="font-display border-bk-border-strong bg-bk-surface-elevated hover:bg-bk-surface-raised mt-3 cursor-pointer border px-4 py-2.5 text-sm font-bold tracking-wide uppercase disabled:opacity-40"
       >
-        {confirmSkip ? "Tap again to skip — 0 points" : "I don't know — skip"}
+        {confirmSkip ? "Tap again to skip — 0 points" : "I don't know · skip"}
       </button>
-      <p className="text-bk-text-muted mt-2.5 text-center text-xs">
+      <p className="text-bk-text-muted mt-3 text-xs">
         {misses > 0 ? `${misses} miss${misses === 1 ? "" : "es"} so far · ` : ""}
         Misses are free until the clock hits zero. Once shot, it&apos;s locked.
       </p>

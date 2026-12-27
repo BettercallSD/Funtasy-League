@@ -35,25 +35,28 @@ function pointsForRank(betterKnown: number): number {
   return 100;
 }
 
+/** Used when there's nothing to rank against — every answer still scores. */
+const TEAM_POINTS = 30;
+const UNRANKED_POINTS = 60;
+
 /** `pool` is the names of every valid answer to a squad question. */
 export function fixedPoints(
   prompt: { kind: "PLAYER" | "TEAM" | "TRIVIA"; filter: unknown },
   answer: { id: string; name: string },
   pool: string[] = [],
   views: Record<string, number> = VIEWS,
-): number | null {
+): number {
   if (prompt.kind === "TRIVIA") {
-    return getTrivia(prompt.filter)?.answers.find((a) => a.id === answer.id)?.points ?? null;
+    const listed = getTrivia(prompt.filter)?.answers.find((a) => a.id === answer.id);
+    return listed?.points ?? UNRANKED_POINTS;
   }
-  if (prompt.kind !== "PLAYER") return null;
+  if (prompt.kind === "TEAM") return TEAM_POINTS;
   const name = normalizeName(answer.name);
   const rule = SQUAD_RULES.find((r) => r.applies(prompt.filter as PlayerFilter));
   if (rule?.points[name] !== undefined) return rule.points[name];
-  // Players whose pageviews aren't fetched yet are left to crowd scoring
-  // rather than passed off as unknowns.
   const mine = views[name];
   const known = pool.map((other) => views[normalizeName(other)]).filter((n) => n !== undefined);
-  if (mine === undefined || known.length < 2) return null;
+  if (mine === undefined || known.length < 2) return UNRANKED_POINTS;
   const above = known.filter((n) => n > mine).length;
   return pointsForRank(above / (known.length - 1));
 }

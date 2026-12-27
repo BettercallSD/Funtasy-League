@@ -4,6 +4,19 @@
 export type RarityTierName = "LEGENDARY" | "DEEP_CUT" | "RARE" | "COMMON" | "CROWD";
 
 /** Seconds a player gets per question. Wrong guesses are free until it runs out. */
+/** The "1 in N players" estimate shown with a score — derived from the points, not counted. */
+export function oneIn(points: number): number {
+  return Math.max(2, Math.round(2 ** (points / 14)));
+}
+
+/** The day Worldie went live — its puzzle is #1. */
+const FIRST_DAY = "2026-12-26";
+
+/** The daily puzzle's number: #1 on the first day, one more every UTC day. */
+export function puzzleNumber(date: string): number {
+  return Math.round((Date.parse(date) - Date.parse(FIRST_DAY)) / 86_400_000) + 1;
+}
+
 export const QUESTION_SECONDS = 30;
 
 /** Which answer a stored pick holds; null means the clock ran out. */
